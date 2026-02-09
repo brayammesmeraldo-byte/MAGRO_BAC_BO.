@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>MAGRO BAC BO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; margin:0; padding:0; text-align:center; }
+    header { background: #ffb800; padding: 20px; color: #000; font-size: 26px; font-weight: bold; }
+    .container { width: 95%; max-width: 600px; margin: 0 auto; }
+    input, button, select { padding: 10px; margin: 5px; border-radius: 5px; border:none; font-size: 14px; }
+    button { background: #ffb800; color: #000; cursor: pointer; width: 100%; max-width: 200px; }
+    button:hover { background: #ffa500; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 15px; }
+    th, td { padding: 8px; border: 1px solid #fff; text-align:center; }
+    th { background-color:#222; }
+    td.player { background-color:#007bff; }
+    td.banker { background-color:#dc3545; }
+    td.tie { background-color:#28a745; }
+    canvas { background:#222; margin:20px 0; width:100% !important; height:auto !important; }
+    .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<header>MAGRO BAC BO</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginDiv">
+    <h2>Login</h2>
+    <input type="text" id="username" placeholder="Nome de usuário"><br>
+    <button onclick="login()">Entrar</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardDiv" class="hidden">
+    <p id="welcome"></p>
+
+    <button onclick="atualizarResultados()">Atualizar Resultados</button>
+
+    <div>
+        <label for="tipoFiltro">Filtrar por:</label>
+        <select id="tipoFiltro" onchange="mostrarAnalises()">
+            <option value="todos">Todos</option>
+            <option value="Player">Player</option>
+            <option value="Banker">Banker</option>
+            <option value="Tie">Tie</option>
+        </select>
+    </div>
+
+    <h2>Últimas Análises</h2>
+    <table id="analises-table">
+        <tr><th>ID</th><th>Resultado</th><th>Valor Apostado</th><th>Hora</th></tr>
+    </table>
+
+    <h2>Gráfico de Resultados</h2>
+    <canvas id="grafico"></canvas>
+
+    <h2>Análise da IA</h2>
+    <p id="iaAnalysis">Carregando...</p>
+
+    <button onclick="logout()">Sair</button>
+</div>
+
+</div>
+
+<script>
+let analises = [
+    {id:1, resultado:"Player", valor:100, hora:"12:30"},
+    {id:2, resultado:"Banker", valor:50, hora:"12:45"},
+    {id:3, resultado:"Tie", valor:20, hora:"13:00"},
+];
+
+// LOGIN SIMPLES
+function login(){
+    let user = document.getElementById("username").value.trim();
+    if(user){
+        localStorage.setItem("magroUser", user);
+        mostrarDashboard();
+    } else alert("Digite um nome de usuário!");
+}
+
+function logout(){
+    localStorage.removeItem("magroUser");
+    location.reload();
+}
+
+function mostrarDashboard(){
+    document.getElementById("loginDiv").classList.add("hidden");
+    document.getElementById("dashboardDiv").classList.remove("hidden");
+    document.getElementById("welcome").innerText = "Bem-vindo, "+localStorage.getItem("magroUser")+"!";
+    mostrarAnalises();
+    atualizarGrafico();
+    atualizarIA();
+}
+
+// DASHBOARD
+function mostrarAnalises(){
+    const filtro = document.getElementById("tipoFiltro").value;
+    let table = document.getElementById("analises-table");
+    table.innerHTML = `<tr><th>ID</th><th>Resultado</th><th>Valor Apostado</th><th>Hora</th></tr>`;
+    let filtradas = filtro==="todos"? analises : analises.filter(a=>a.resultado===filtro);
+    filtradas.forEach(a=>{
+        let row = table.insertRow();
+        row.insertCell(0).innerText = a.id;
+        let resCell = row.insertCell(1);
+        resCell.innerText = a.resultado.toUpperCase();
+        if(a.resultado==="Player") resCell.className="player";
+        if(a.resultado==="Banker") resCell.className="banker";
+        if(a.resultado==="Tie") resCell.className="tie";
+        row.insertCell(2).innerText = a.valor;
+        row.insertCell(3).innerText = a.hora;
+    });
+}
+
+// RESULTADOS ALEATÓRIOS
+function atualizarResultados(){
+    const opcoes=["Player","Banker","Tie"];
+    const novo = {
+        id: analises.length+1,
+        resultado: opcoes[Math.floor(Math.random()*3)],
+        valor: Math.floor(Math.random()*200)+10,
+        hora: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+    };
+    analises.push(novo);
+    mostrarAnalises();
+    atualizarGrafico();
+    atualizarIA();
+}
+
+setInterval(atualizarResultados, 5000);
+
+// GRÁFICO
+const ctx = document.getElementById('grafico').getContext('2d');
+let grafico = new Chart(ctx,{
+    type:'bar',
+    data:{
+        labels:analises.map(a=>a.id),
+        datasets:[{
+            label:'Valor Apostado',
+            data:analises.map(a=>a.valor),
+            backgroundColor: analises.map(a=> a.resultado==="Player"? "#007bff" : a.resultado==="Banker"? "#dc3545" : "#28a745")
+        }]
+    },
+    options:{responsive:true, maintainAspectRatio:false, animation:{duration:800}, scales:{y:{beginAtZero:true}}}
+});
+
+function atualizarGrafico(){
+    const filtro = document.getElementById("tipoFiltro").value;
+    let grafData = filtro==="todos"? analises : analises.filter(a=>a.resultado===filtro);
+    grafico.data.labels = grafData.map(a=>a.id);
+    grafico.data.datasets[0].data = grafData.map(a=>a.valor);
+    grafico.data.datasets[0].backgroundColor = grafData.map(a=>a.resultado==="Player"? "#007bff" : a.resultado==="Banker"? "#dc3545" : "#28a745");
+    grafico.update();
+}
+
+// ANÁLISE SIMULADA DE IA
+function atualizarIA(){
+    let total = analises.length;
+    let counts = {Player:0, Banker:0, Tie:0};
+    analises.forEach(a=>counts[a.resultado]++);
+    let nextPrediction = Object.keys(counts).map(k=>`${k}: ${Math.round((counts[k]/total)*100)}%`).join(", ");
+    document.getElementById("iaAnalysis").innerText = "Próximo resultado mais provável (IA): "+nextPrediction;
+}
+
+// AUTO LOGIN SE JÁ ESTIVER LOGADO
+if(localStorage.getItem("magroUser")) mostrarDashboard();
+
+</script>
+
+</body>
+</html>
